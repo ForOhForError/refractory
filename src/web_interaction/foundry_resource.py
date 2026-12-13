@@ -1,3 +1,4 @@
+import enum
 import json
 import logging
 import os.path
@@ -15,6 +16,7 @@ from autobahn.twisted.websocket import (
 from socketio.packet import Packet
 from twisted.internet import reactor
 from twisted.web import error, proxy
+from twisted.web.util import Redirect
 from twisted.web.server import Site
 
 from django.http.request import HttpRequest
@@ -237,6 +239,12 @@ GLOBAL_DENY_ACTIONS = {
 }
 
 
+class DenyCheckResult(enum.Enum):
+    ACCEPT = enum.auto()
+    DENY = enum.auto()
+    REDIRECT = enum.auto()
+
+
 def old_compat_do_reject(instance, path, request):
     # At the moment, just gets the 0.8.9 system installer (other old versions untested)
     # to let you enter a manifest url.
@@ -329,7 +337,7 @@ class FoundryResource(SocketIOReverseProxy):
         except Exception:
             django_user = None
         if not self.foundry_instance.user_can_view(django_user):
-            return True
+            return DenyCheckResult.REDIRECT
 
         if request.method == b"POST":
             try:
@@ -338,9 +346,9 @@ class FoundryResource(SocketIOReverseProxy):
                     actions_to_deny = GLOBAL_DENY_ACTIONS[amended_path]
                     action = get_request_param(request, "action")
                     if action in actions_to_deny:
-                        return True
+                        return DenyCheckResult.DENY
                 elif old_compat_do_reject(self.foundry_instance, amended_path, request):
-                    return True
+                    return DenyCheckResult.DENY
                 elif amended_path == "license":
                     action = get_request_param(request, "agree")
                     if action == "on":
@@ -348,10 +356,13 @@ class FoundryResource(SocketIOReverseProxy):
                         self.foundry_instance.save()
             except Exception:
                 pass
-        return False
+        return DenyCheckResult.ACCEPT
 
     def getChild(self, path, request):
-        if self.check_for_deny(request):
-            return self.blackhole
-        else:
-            return super().getChild(path, request)
+        match self.check_for_deny(request):
+            case DenyCheckResult.DENY:
+                return self.blackhole
+            case DenyCheckResult.REDIRECT:
+                return Redirect(b"/")
+            case DenyCheckResult.ACCEPT:
+                return super().getChild(path, request)

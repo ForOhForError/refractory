@@ -20,7 +20,13 @@ from django.contrib.auth.models import Group
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import FileResponse, HttpRequest, HttpResponse, HttpResponseRedirect, StreamingHttpResponse
+from django.http import (
+    FileResponse,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseRedirect,
+    StreamingHttpResponse,
+)
 from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -651,19 +657,28 @@ class SignupFormView(FormView):
 # Actions for Instances
 #
 
-ZIP_FILESPEC = stat.S_IFREG | 0o600 #owner read/write, regular file
+ZIP_FILESPEC = stat.S_IFREG | 0o600  # owner read/write, regular file
 
-def local_files(name_tuples:typing.List[typing.Tuple[Path, Path]]) -> typing.Iterable[stream_zip.MemberFile]:
+
+def local_files(
+    name_tuples: typing.List[typing.Tuple[Path, Path]],
+) -> typing.Iterable[stream_zip.MemberFile]:
     def contents(name):
         if os.path.isdir(name):
             yield b""
         else:
-            with open(name, 'rb') as f:
+            with open(name, "rb") as f:
                 while chunk := f.read(65536):
                     yield chunk
 
     return (
-        (zip_name.as_posix(), datetime.datetime.fromtimestamp(os.path.getmtime(fs_name)), ZIP_FILESPEC, stream_zip.ZIP_64, contents(fs_name))
+        (
+            zip_name.as_posix(),
+            datetime.datetime.fromtimestamp(os.path.getmtime(fs_name)),
+            ZIP_FILESPEC,
+            stream_zip.ZIP_64,
+            contents(fs_name),
+        )
         for (fs_name, zip_name) in name_tuples
     )
 
@@ -927,6 +942,7 @@ def instrument_url_with_params(url, params):
     else:
         return url
 
+
 class WorldBackground(LoginRequiredMixin, View):
     def get(self, request, *args, instance_slug="", world_id="", **kwargs):
         try:
@@ -939,29 +955,44 @@ class WorldBackground(LoginRequiredMixin, View):
                     world_background = world.get("background")
                     world_system = world.get("system")
                     if world_background:
-                        resp = self._serve_instance_media_location(instance, world_background)
+                        resp = self._serve_instance_media_location(
+                            instance, world_background
+                        )
                         if resp:
                             return resp
                     elif world_system:
-                        system_json = os.path.join(instance.data_path, "Data/systems", world_system, "system.json")
+                        system_json = os.path.join(
+                            instance.data_path,
+                            "Data/systems",
+                            world_system,
+                            "system.json",
+                        )
                         if os.path.exists(system_json) and os.path.isfile(system_json):
                             with open(system_json) as system_file:
                                 system_data = json.load(system_file)
                             system_bg = system_data.get("background")
                             if system_bg:
-                                resp = self._serve_instance_media_location(instance, system_bg)
+                                resp = self._serve_instance_media_location(
+                                    instance, system_bg
+                                )
                                 if resp:
                                     return resp
-                            media_string, is_url = self._get_media_by_preference(system_data.get("media", []))
+                            media_string, is_url = self._get_media_by_preference(
+                                system_data.get("media", [])
+                            )
                             if media_string:
-                                resp = self._serve_instance_media_location(instance, media_string, is_url=is_url)
+                                resp = self._serve_instance_media_location(
+                                    instance, media_string, is_url=is_url
+                                )
                                 if resp:
                                     return resp
         except Exception:
             pass
         return HttpResponseRedirect(FoundryInstance.inactive_url())
-    
-    def _get_media_by_preference(self, media_data, type_priority=("cover", "setup", "icon")):
+
+    def _get_media_by_preference(
+        self, media_data, type_priority=("cover", "setup", "icon")
+    ):
         entries = {}
         for entry in media_data:
             etype = entry.get("type")
@@ -974,16 +1005,23 @@ class WorldBackground(LoginRequiredMixin, View):
                     return_tup = (thumb, False) if thumb else (url, True)
                     return return_tup
         return (None, False)
-    
-    def _serve_instance_media_location(self, instance:FoundryInstance, location:str, is_url:bool=False):
+
+    def _serve_instance_media_location(
+        self, instance: FoundryInstance, location: str, is_url: bool = False
+    ):
         if is_url:
             return HttpResponseRedirect(redirect_to=location)
         else:
-            full_media_location = Path(os.path.join(instance.data_path, "Data", location))
+            full_media_location = Path(
+                os.path.join(instance.data_path, "Data", location)
+            )
             if full_media_location.exists() and full_media_location.is_file():
                 if Path(instance.data_path) in full_media_location.parents:
-                    response = FileResponse(open(full_media_location,"rb"), as_attachment=False)
+                    response = FileResponse(
+                        open(full_media_location, "rb"), as_attachment=False
+                    )
                     return response
+
 
 class ActivateWorld(LoginRequiredMixin, View):
     def post(self, request, *args, instance_slug="", world_id="", **kwargs):
@@ -995,6 +1033,7 @@ class ActivateWorld(LoginRequiredMixin, View):
             messages.error(request, _("Instance does not exist."))
         return redirect(reverse("panel"))
 
+
 class DeactivateWorld(LoginRequiredMixin, View):
     def post(self, request, *args, instance_slug="", **kwargs):
         try:
@@ -1003,7 +1042,9 @@ class DeactivateWorld(LoginRequiredMixin, View):
                 instance.deactivate_world()
                 messages.info(request, _("Deactivated World."))
             else:
-                messages.error(request, _("Cannot deactivate world with active players."))
+                messages.error(
+                    request, _("Cannot deactivate world with active players.")
+                )
         except FoundryInstance.DoesNotExist:
             messages.error(request, _("Instance does not exist."))
         return redirect(reverse("panel"))

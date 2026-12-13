@@ -51,6 +51,7 @@ class FoundryState(Enum):
     JOIN = 4
     ACTIVE_UNKNOWN = 99
 
+
 # Map redirect url to instance state
 URL_TO_STATE = {
     "license": FoundryState.LICENSE_EULA,
@@ -253,7 +254,7 @@ class FoundryInstance(models.Model):
                     return FoundryState.ACTIVE_UNKNOWN
         else:
             return FoundryState.INACTIVE
-    
+
     @property
     def instance_state_display(self) -> str:
         INACTIVE = 0
@@ -275,14 +276,18 @@ class FoundryInstance(models.Model):
                 return "World Online"
             case _:
                 return "Processing"
-    
+
     @property
     def online_states(self):
         return (FoundryState.SETUP, FoundryState.JOIN)
-    
+
     @property
     def processing_states(self):
-        return (FoundryState.LICENSE, FoundryState.LICENSE_EULA, FoundryState.ACTIVE_UNKNOWN)
+        return (
+            FoundryState.LICENSE,
+            FoundryState.LICENSE_EULA,
+            FoundryState.ACTIVE_UNKNOWN,
+        )
 
     def sync_world(self, join_info=None):
         try:

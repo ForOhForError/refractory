@@ -35,7 +35,7 @@ from .views import (
     InviteListView,
     InviteUpdateView,
     InviteDeleteView,
-    WorldBackground
+    WorldBackground,
 )
 
 urlpatterns = [
